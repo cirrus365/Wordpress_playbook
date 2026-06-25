@@ -1,0 +1,44 @@
+---
+# Site configuration
+wp_site_name: example
+wp_domain: example.com
+
+# WordPress database
+wp_db_name: "{{ vault_db_name | default('wordpress') }}"
+wp_db_user: "{{ vault_db_user | default('wordpress') }}"
+wp_db_host: localhost
+wp_db_table_prefix: wp_
+
+# PHP
+php_version: "8.2"
+php_upload_max_filesize: "64M"
+php_post_max_size: "64M"
+php_max_execution_time: 300
+php_memory_limit: "256M"
+
+# PHP-FPM pool settings
+php_fpm_pm: dynamic
+php_fpm_pm_max_children: 50
+php_fpm_pm_start_servers: 5
+php_fpm_pm_min_spare_servers: 5
+php_fpm_pm_max_spare_servers: 35
+
+# Nginx
+nginx_worker_processes: auto
+nginx_remove_default_site: true
+
+# System
+system_timezone: "UTC"
+
+# UFW firewall rules
+ufw_rules:
+  - { port: 22, proto: tcp, comment: SSH }
+  - { port: 80, proto: tcp, comment: HTTP }
+  - { port: 443, proto: tcp, comment: HTTPS }
+
+# SSL / Let's Encrypt
+ssl_enabled: true
+ssl_admin_email: "admin@{{ wp_domain }}"
+letsencrypt_dir: "/etc/letsencrypt/live/{{ wp_domain }}"
+ssl_cert_path: "{{ letsencrypt_dir }}/fullchain.pem"
+ssl_key_path: "{{ letsencrypt_dir }}/privkey.pem"

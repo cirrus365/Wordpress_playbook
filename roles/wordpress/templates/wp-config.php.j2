@@ -1,0 +1,33 @@
+<?php
+/**
+ * wp-config.php for {{ wp_site_name }}
+ * {{ ansible_managed }}
+ */
+
+// Database settings
+define('DB_NAME', '{{ vault_db_name }}');
+define('DB_USER', '{{ vault_db_user }}');
+define('DB_PASSWORD', '{{ vault_db_password }}');
+define('DB_HOST', '{{ wp_db_host }}');
+define('DB_CHARSET', 'utf8mb4');
+define('DB_COLLATE', '');
+
+$table_prefix = '{{ wp_db_table_prefix }}';
+
+// Authentication unique keys and salts
+{{ wp_salts_content | trim }}
+
+// WordPress URL settings (uncomment and set if needed)
+// define('WP_HOME', 'https://{{ wp_domain }}');
+// define('WP_SITEURL', 'https://{{ wp_domain }}');
+
+// Debug mode
+define('WP_DEBUG', false);
+
+// Absolute path
+if (!defined('ABSPATH')) {
+    define('ABSPATH', __DIR__ . '/');
+}
+
+// Sets up WordPress vars and included files
+require_once ABSPATH . 'wp-settings.php';

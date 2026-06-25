@@ -1,0 +1,89 @@
+---
+- name: Create WordPress root directory
+  ansible.builtin.file:
+    path: "/var/www/{{ wp_site_name }}"
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+
+- name: Check if WordPress is already installed
+  ansible.builtin.stat:
+    path: "/var/www/{{ wp_site_name }}/wp-config.php"
+  register: wp_config_stat
+
+- block:
+    - name: Download latest WordPress tarball
+      ansible.builtin.get_url:
+        url: https://wordpress.org/latest.tar.gz
+        dest: /tmp/wordpress-latest.tar.gz
+        mode: "0644"
+      register: wp_download
+
+    - name: Extract WordPress tarball
+      ansible.builtin.unarchive:
+        src: /tmp/wordpress-latest.tar.gz
+        dest: "/var/www/{{ wp_site_name }}"
+        remote_src: true
+        extra_opts:
+          - --strip-components=1
+        owner: www-data
+        group: www-data
+      when: wp_download is not failed
+
+    - name: Set WordPress directory permissions
+      ansible.builtin.file:
+        path: "/var/www/{{ wp_site_name }}"
+        owner: www-data
+        group: www-data
+        recurse: true
+
+    - name: Set file permissions (644) and directory permissions (755)
+      ansible.builtin.shell:
+        cmd: |
+          find /var/www/{{ wp_site_name }} -type f -exec chmod 644 {} \;
+          find /var/www/{{ wp_site_name }} -type d -exec chmod 755 {} \;
+      changed_when: false
+
+    - name: Fetch WordPress salts from API
+      ansible.builtin.uri:
+        url: https://api.wordpress.org/secret-key/1.1/salt/
+        return_content: true
+      register: salt_result
+      ignore_errors: true
+      changed_when: false
+
+    - name: Generate salts locally if API unavailable
+      ansible.builtin.set_fact:
+        wp_salts_content: "{{ salt_result.content }}"
+      when: salt_result is not failed and salt_result.content | trim | length > 0
+
+    - name: Set fallback salts
+      ansible.builtin.set_fact:
+        wp_salts_content: |
+          define('AUTH_KEY',         '{{ lookup("ansible.builtin.password", "/dev/null chars=ascii_letters,digits length=64") }}');
+          define('SECURE_AUTH_KEY',  '{{ lookup("ansible.builtin.password", "/dev/null chars=ascii_letters,digits length=64") }}');
+          define('LOGGED_IN_KEY',    '{{ lookup("ansible.builtin.password", "/dev/null chars=ascii_letters,digits length=64") }}');
+          define('NONCE_KEY',        '{{ lookup("ansible.builtin.password", "/dev/null chars=ascii_letters,digits length=64") }}');
+          define('AUTH_SALT',        '{{ lookup("ansible.builtin.password", "/dev/null chars=ascii_letters,digits length=64") }}');
+          define('SECURE_AUTH_SALT', '{{ lookup("ansible.builtin.password", "/dev/null chars=ascii_letters,digits length=64") }}');
+          define('LOGGED_IN_SALT',   '{{ lookup("ansible.builtin.password", "/dev/null chars=ascii_letters,digits length=64") }}');
+          define('NONCE_SALT',       '{{ lookup("ansible.builtin.password", "/dev/null chars=ascii_letters,digits length=64") }}');
+      when: salt_result is failed or (salt_result.content | default('') | trim | length == 0)
+
+    - name: Deploy wp-config.php
+      ansible.builtin.template:
+        src: wp-config.php.j2
+        dest: "/var/www/{{ wp_site_name }}/wp-config.php"
+        owner: www-data
+        group: www-data
+        mode: "0644"
+
+    - name: Create uploads directory
+      ansible.builtin.file:
+        path: "/var/www/{{ wp_site_name }}/wp-content/uploads"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+  when: not wp_config_stat.stat.exists

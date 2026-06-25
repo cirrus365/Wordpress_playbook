@@ -1,0 +1,46 @@
+---
+- name: Install PHP {{ php_version }} and required extensions
+  ansible.builtin.apt:
+    name:
+      - "php{{ php_version }}"
+      - "php{{ php_version }}-fpm"
+      - "php{{ php_version }}-mysql"
+      - "php{{ php_version }}-curl"
+      - "php{{ php_version }}-gd"
+      - "php{{ php_version }}-mbstring"
+      - "php{{ php_version }}-xml"
+      - "php{{ php_version }}-xmlrpc"
+      - "php{{ php_version }}-soap"
+      - "php{{ php_version }}-intl"
+      - "php{{ php_version }}-zip"
+    state: present
+
+- name: Configure PHP-FPM php.ini settings
+  ansible.builtin.lineinfile:
+    path: "/etc/php/{{ php_version }}/fpm/php.ini"
+    regexp: "^{{ item.key }} ="
+    line: "{{ item.key }} = {{ item.value }}"
+    backrefs: false
+  loop:
+    - { key: "upload_max_filesize", value: "{{ php_upload_max_filesize }}" }
+    - { key: "post_max_size", value: "{{ php_post_max_size }}" }
+    - { key: "max_execution_time", value: "{{ php_max_execution_time }}" }
+    - { key: "memory_limit", value: "{{ php_memory_limit }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  notify: restart php-fpm
+
+- name: Deploy PHP-FPM pool configuration
+  ansible.builtin.template:
+    src: www.conf.j2
+    dest: "/etc/php/{{ php_version }}/fpm/pool.d/www.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart php-fpm
+
+- name: Ensure PHP-FPM is running and enabled
+  ansible.builtin.service:
+    name: "php{{ php_version }}-fpm"
+    state: started
+    enabled: true

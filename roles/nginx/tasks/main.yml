@@ -1,0 +1,39 @@
+---
+- name: Install Nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+
+- name: Check if SSL certificate exists
+  ansible.builtin.stat:
+    path: "{{ ssl_cert_path }}"
+  register: ssl_cert_check
+
+- name: Deploy WordPress Nginx server block
+  ansible.builtin.template:
+    src: wordpress.conf.j2
+    dest: "/etc/nginx/sites-available/{{ wp_site_name }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart nginx
+
+- name: Enable WordPress site
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/{{ wp_site_name }}.conf"
+    dest: "/etc/nginx/sites-enabled/{{ wp_site_name }}.conf"
+    state: link
+  notify: restart nginx
+
+- name: Remove default Nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: restart nginx
+  when: nginx_remove_default_site | bool
+
+- name: Ensure Nginx is running and enabled
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

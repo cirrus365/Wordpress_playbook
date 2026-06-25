@@ -1,0 +1,50 @@
+---
+- name: Install Certbot and Nginx plugin
+  ansible.builtin.apt:
+    name:
+      - certbot
+      - python3-certbot-nginx
+    state: present
+
+- name: Check if SSL certificate already exists
+  ansible.builtin.stat:
+    path: "{{ ssl_cert_path }}"
+  register: ssl_cert_stat
+  when: ssl_enabled | bool
+
+- block:
+    - name: Stop Nginx for certbot standalone challenge
+      ansible.builtin.service:
+        name: nginx
+        state: stopped
+
+    - name: Obtain Let's Encrypt certificate
+      ansible.builtin.shell:
+        cmd: >
+          certbot certonly --standalone
+          --non-interactive
+          --agree-tos
+          -m {{ ssl_admin_email }}
+          -d {{ wp_domain }}
+      args:
+        creates: "{{ ssl_cert_path }}"
+
+    - name: Start Nginx after certificate obtained
+      ansible.builtin.service:
+        name: nginx
+        state: started
+  when:
+    - ssl_enabled | bool
+    - not ssl_cert_stat.stat.exists
+  notify: restart nginx
+
+- name: Set up automatic certificate renewal
+  ansible.builtin.cron:
+    name: certbot renew
+    job: "/usr/bin/certbot renew --quiet --no-self-upgrade"
+    minute: "0"
+    hour: "3"
+    day: "*"
+    month: "*"
+    weekday: "*"
+  when: ssl_enabled | bool

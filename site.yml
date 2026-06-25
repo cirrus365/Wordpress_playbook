@@ -1,0 +1,26 @@
+---
+- name: Provision LEMP stack + WordPress on Debian 12
+  hosts: all
+  gather_facts: true
+  become: true
+
+  pre_tasks:
+    - name: Assert target OS is Debian 12 or later
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] == 'Debian'
+          - ansible_facts['distribution'] == 'Debian'
+          - ansible_facts['distribution_major_version'] is version('12', '>=')
+        fail_msg: >
+          This playbook requires Debian 12 (Bookworm) or later.
+          Detected: {{ ansible_facts['distribution'] }}
+          {{ ansible_facts['distribution_version'] }}
+        quiet: true
+
+  roles:
+    - common
+    - nginx
+    - mariadb
+    - php
+    - wordpress
+    - ssl

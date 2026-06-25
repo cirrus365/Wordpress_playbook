@@ -1,0 +1,70 @@
+---
+- name: Install MariaDB server and Python MySQL driver
+  ansible.builtin.apt:
+    name:
+      - mariadb-server
+      - python3-pymysql
+    state: present
+
+- name: Ensure MariaDB is running and enabled
+  ansible.builtin.service:
+    name: mariadb
+    state: started
+    enabled: true
+
+- name: Check if MariaDB root password is already set
+  ansible.builtin.shell:
+    cmd: |
+      mysql -u root -p'{{ vault_db_root_password }}' -e "SELECT 1;" 2>/dev/null
+  register: mysql_root_check
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Set MariaDB root password via unix_socket
+  ansible.builtin.shell:
+    cmd: |
+      mysql -u root <<-SQL
+        ALTER USER 'root'@'localhost' IDENTIFIED BY '{{ vault_db_root_password }}';
+        FLUSH PRIVILEGES;
+      SQL
+  when: mysql_root_check.rc != 0
+  no_log: true
+
+- name: Remove anonymous MySQL users
+  community.mysql.mysql_user:
+    login_user: root
+    login_password: "{{ vault_db_root_password }}"
+    login_host: localhost
+    name: ''
+    host_all: true
+    state: absent
+  no_log: true
+
+- name: Remove MySQL test database
+  community.mysql.mysql_db:
+    login_user: root
+    login_password: "{{ vault_db_root_password }}"
+    login_host: localhost
+    name: test
+    state: absent
+
+- name: Create WordPress database
+  community.mysql.mysql_db:
+    login_user: root
+    login_password: "{{ vault_db_root_password }}"
+    login_host: localhost
+    name: "{{ vault_db_name }}"
+    state: present
+
+- name: Create WordPress database user with least-privilege grants
+  community.mysql.mysql_user:
+    login_user: root
+    login_password: "{{ vault_db_root_password }}"
+    login_host: localhost
+    name: "{{ vault_db_user }}"
+    password: "{{ vault_db_password }}"
+    priv: "{{ vault_db_name }}.*:ALL"
+    host: "{{ wp_db_host }}"
+    state: present
+  no_log: true
