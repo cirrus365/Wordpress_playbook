@@ -15,7 +15,7 @@ Wordpress_playbook/
 │   ├── all.yml              # Configurable variables
 │   └── vault.yml            # Encrypted secrets placeholder
 └── roles/
-    ├── common/              # System prep, firewall, timezone
+    ├── common/              # System prep, user & sudo, SSH hardening, firewall, timezone
     ├── nginx/               # Nginx install + vhost config
     ├── mariadb/             # MariaDB install + secure setup
     ├── php/                 # PHP-FPM install + config
@@ -28,7 +28,8 @@ Wordpress_playbook/
 - **Control node** with Ansible >= 2.14 and `community.mysql` collection
 - **Target server** running Debian 12 (Bookworm) with:
   - Python 3 installed
-  - SSH access with sudo privileges (use `--ask-become-pass` or SSH key auth)
+  - Root or existing sudo user with SSH key access for the first run
+  - The playbook creates the `deploy` user, configures passwordless sudo, and hardens SSH access
 
 ## Quick Start
 
@@ -47,9 +48,10 @@ ansible-vault encrypt group_vars/vault.yml
 ansible-vault edit group_vars/vault.yml
 
 # 5. Run the playbook
-ansible-playbook site.yml --ask-become-pass --ask-vault-pass
+#    First run: connect as root to bootstrap the deploy user
+ansible-playbook site.yml -u root --ask-vault-pass
 
-# Or with SSH key auth (no become password):
+#    Subsequent runs: connect as deploy (passwordless sudo configured)
 ansible-playbook site.yml --ask-vault-pass
 ```
 
@@ -94,7 +96,15 @@ ansible-playbook site.yml --ask-vault-pass
 
 ### common
 - Updates apt cache and upgrades all packages
-- Installs essential packages (curl, wget, unzip, git, ufw, acl)
+- Installs essential packages (curl, wget, unzip, git, ufw, acl, sudo, openssh-server)
+- Creates `deploy` user (from inventory) and adds to `sudo` group
+- Grants passwordless sudo via `/etc/sudoers.d/deploy` drop-in
+- Hardens SSH:
+  - Disables password authentication
+  - Enables public key authentication
+  - Disables challenge-response authentication
+  - Disables root login
+  - Ensures `~/.ssh` (0700) and `~/.ssh/authorized_keys` (0600) with correct ownership
 - Configures UFW firewall (SSH 22, HTTP 80, HTTPS 443)
 - Sets system timezone
 
@@ -158,8 +168,9 @@ ansible_python_interpreter=/usr/bin/python3
 ## Security Notes
 
 - Encrypt `group_vars/vault.yml` with `ansible-vault encrypt`
-- Use `--ask-become-pass` or SSH keys (never hardcode passwords)
+- Use `--ask-vault-pass` (never hardcode passwords)
 - MariaDB root password is set via `mysql_native_password`
 - UFW restricts to SSH, HTTP, and HTTPS only
+- SSH is hardened: password auth disabled, root login disabled, key-based auth enforced
 - Nginx denies access to hidden files
 - PHP-FPM listens on Unix socket (local only)
