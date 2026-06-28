@@ -17,6 +17,8 @@
       - git
       - ufw
       - acl
+      - sudo
+      - openssh-server
     state: present
 
 - name: Enable UFW
@@ -43,3 +45,64 @@
   register: tz_result
   changed_when: '"already" not in tz_result.stderr'
   failed_when: tz_result.rc != 0
+
+- name: Ensure deploy user exists
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    state: present
+    groups: sudo
+    append: true
+    create_home: true
+    shell: /bin/bash
+
+- name: Ensure passwordless sudo for deploy user
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ ansible_user }}"
+    content: "{{ ansible_user }} ALL=(ALL) NOPASSWD: ALL\n"
+    mode: '0440'
+    validate: '/usr/sbin/visudo -cf %s'
+
+- name: Disable SSH password authentication
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PasswordAuthentication'
+    line: PasswordAuthentication no
+  notify: Restart sshd
+
+- name: Enable SSH public key authentication
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PubkeyAuthentication'
+    line: PubkeyAuthentication yes
+  notify: Restart sshd
+
+- name: Disable SSH challenge-response authentication
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?ChallengeResponseAuthentication'
+    line: ChallengeResponseAuthentication no
+  notify: Restart sshd
+
+- name: Disable SSH root login
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PermitRootLogin'
+    line: PermitRootLogin no
+  notify: Restart sshd
+
+- name: Ensure deploy user .ssh directory exists
+  ansible.builtin.file:
+    path: "/home/{{ ansible_user }}/.ssh"
+    state: directory
+    mode: '0700'
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+
+- name: Ensure authorized_keys file exists with correct permissions
+  ansible.builtin.file:
+    path: "/home/{{ ansible_user }}/.ssh/authorized_keys"
+    state: touch
+    mode: '0600'
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+  changed_when: false
