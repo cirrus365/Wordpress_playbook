@@ -10,7 +10,7 @@ wp_db_host: localhost
 wp_db_table_prefix: wp_
 
 # PHP
-php_version: "8.2"
+php_version: "8.4"
 php_upload_max_filesize: "64M"
 php_post_max_size: "64M"
 php_max_execution_time: 300
@@ -42,3 +42,9 @@ ssl_admin_email: "admin@{{ wp_domain }}"
 letsencrypt_dir: "/etc/letsencrypt/live/{{ wp_domain }}"
 ssl_cert_path: "{{ letsencrypt_dir }}/fullchain.pem"
 ssl_key_path: "{{ letsencrypt_dir }}/privkey.pem"
+
+# Secrets
+vault_db_root_password: "changeme"
+vault_db_name: "wordpress"
+vault_db_user: "wordpress"
+vault_db_password: "changeme"

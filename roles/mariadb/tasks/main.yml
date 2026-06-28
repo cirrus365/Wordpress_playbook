@@ -33,9 +33,9 @@
 
 - name: Remove anonymous MySQL users
   community.mysql.mysql_user:
+    login_unix_socket: /run/mysqld/mysqld.sock
     login_user: root
     login_password: "{{ vault_db_root_password }}"
-    login_host: localhost
     name: ''
     host_all: true
     state: absent
@@ -43,25 +43,25 @@
 
 - name: Remove MySQL test database
   community.mysql.mysql_db:
+    login_unix_socket: /run/mysqld/mysqld.sock
     login_user: root
     login_password: "{{ vault_db_root_password }}"
-    login_host: localhost
     name: test
     state: absent
 
 - name: Create WordPress database
   community.mysql.mysql_db:
+    login_unix_socket: /run/mysqld/mysqld.sock
     login_user: root
     login_password: "{{ vault_db_root_password }}"
-    login_host: localhost
     name: "{{ vault_db_name }}"
     state: present
 
 - name: Create WordPress database user with least-privilege grants
   community.mysql.mysql_user:
+    login_unix_socket: /run/mysqld/mysqld.sock
     login_user: root
     login_password: "{{ vault_db_root_password }}"
-    login_host: localhost
     name: "{{ vault_db_user }}"
     password: "{{ vault_db_password }}"
     priv: "{{ vault_db_name }}.*:ALL"

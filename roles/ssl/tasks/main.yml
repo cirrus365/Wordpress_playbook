@@ -33,10 +33,18 @@
       ansible.builtin.service:
         name: nginx
         state: started
+
+    - name: Re-deploy Nginx config with SSL enabled
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/roles/nginx/templates/wordpress.conf.j2"
+        dest: "/etc/nginx/sites-available/{{ wp_site_name }}.conf"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: restart nginx
   when:
     - ssl_enabled | bool
     - not ssl_cert_stat.stat.exists
-  notify: restart nginx
 
 - name: Set up automatic certificate renewal
   ansible.builtin.cron:
