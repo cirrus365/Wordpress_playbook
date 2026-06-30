@@ -43,6 +43,10 @@ letsencrypt_dir: "/etc/letsencrypt/live/{{ wp_domain }}"
 ssl_cert_path: "{{ letsencrypt_dir }}/fullchain.pem"
 ssl_key_path: "{{ letsencrypt_dir }}/privkey.pem"
 
+# Deploy user (non-root, sudo-enabled)
+deploy_username: rocky
+deploy_password: "changeme"
+
 # Secrets
 vault_db_root_password: "changeme"
 vault_db_name: "wordpress"

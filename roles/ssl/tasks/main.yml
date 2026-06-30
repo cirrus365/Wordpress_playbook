@@ -12,6 +12,11 @@
   register: ssl_cert_stat
   when: ssl_enabled | bool
 
+- name: Set fact for SSL cert existence from stat
+  ansible.builtin.set_fact:
+    ssl_cert_exists: "{{ ssl_cert_stat.stat.exists }}"
+  when: ssl_enabled | bool
+
 - block:
     - name: Stop Nginx for certbot standalone challenge
       ansible.builtin.service:
@@ -28,11 +33,19 @@
           -d {{ wp_domain }}
       args:
         creates: "{{ ssl_cert_path }}"
+      register: certbot_result
+      until: certbot_result.rc == 0
+      retries: 5
+      delay: 30
 
     - name: Start Nginx after certificate obtained
       ansible.builtin.service:
         name: nginx
         state: started
+
+    - name: Set fact that SSL cert now exists
+      ansible.builtin.set_fact:
+        ssl_cert_exists: true
 
     - name: Re-deploy Nginx config with SSL enabled
       ansible.builtin.template:

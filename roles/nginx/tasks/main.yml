@@ -9,6 +9,10 @@
     path: "{{ ssl_cert_path }}"
   register: ssl_cert_check
 
+- name: Set fact for SSL cert existence
+  ansible.builtin.set_fact:
+    ssl_cert_exists: "{{ ssl_cert_check.stat.exists }}"
+
 - name: Deploy WordPress Nginx server block
   ansible.builtin.template:
     src: wordpress.conf.j2

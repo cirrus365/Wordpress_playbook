@@ -46,7 +46,7 @@
   changed_when: '"already" not in tz_result.stderr'
   failed_when: tz_result.rc != 0
 
-- name: Ensure deploy user exists
+- name: Ensure ansible user exists and has sudo
   ansible.builtin.user:
     name: "{{ ansible_user }}"
     state: present
@@ -55,12 +55,70 @@
     create_home: true
     shell: /bin/bash
 
-- name: Ensure passwordless sudo for deploy user
+- name: Ensure passwordless sudo for ansible user
   ansible.builtin.copy:
     dest: "/etc/sudoers.d/{{ ansible_user }}"
     content: "{{ ansible_user }} ALL=(ALL) NOPASSWD: ALL\n"
     mode: '0440'
     validate: '/usr/sbin/visudo -cf %s'
+
+- name: Ensure ansible user .ssh directory exists
+  ansible.builtin.file:
+    path: "/home/{{ ansible_user }}/.ssh"
+    state: directory
+    mode: '0700'
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+
+- name: Ensure authorized_keys file exists for ansible user
+  ansible.builtin.file:
+    path: "/home/{{ ansible_user }}/.ssh/authorized_keys"
+    state: touch
+    mode: '0600'
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+  changed_when: false
+
+- name: Ensure deploy user group exists
+  ansible.builtin.group:
+    name: "{{ deploy_username }}"
+    state: present
+
+- name: Create deploy user with password and sudo group
+  ansible.builtin.user:
+    name: "{{ deploy_username }}"
+    group: "{{ deploy_username }}"
+    password: "{{ deploy_password | password_hash('sha512') }}"
+    groups: sudo
+    append: true
+    create_home: true
+    shell: /bin/bash
+    state: present
+
+- name: Ensure passwordless sudo for deploy user
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ deploy_username }}"
+    content: "{{ deploy_username }} ALL=(ALL) NOPASSWD: ALL\n"
+    mode: '0440'
+    validate: '/usr/sbin/visudo -cf %s'
+
+- name: Ensure deploy user .ssh directory exists
+  ansible.builtin.file:
+    path: "/home/{{ deploy_username }}/.ssh"
+    state: directory
+    mode: '0700'
+    owner: "{{ deploy_username }}"
+    group: "{{ deploy_username }}"
+
+- name: Copy SSH authorized_keys from ansible user to deploy user
+  ansible.builtin.shell:
+    cmd: >
+      cp /home/{{ ansible_user }}/.ssh/authorized_keys
+      /home/{{ deploy_username }}/.ssh/authorized_keys &&
+      chown {{ deploy_username }}:{{ deploy_username }}
+      /home/{{ deploy_username }}/.ssh/authorized_keys &&
+      chmod 600 /home/{{ deploy_username }}/.ssh/authorized_keys
+    creates: "/home/{{ deploy_username }}/.ssh/authorized_keys"
 
 - name: Disable SSH password authentication
   ansible.builtin.lineinfile:
@@ -89,20 +147,3 @@
     regexp: '^#?PermitRootLogin'
     line: PermitRootLogin no
   notify: Restart sshd
-
-- name: Ensure deploy user .ssh directory exists
-  ansible.builtin.file:
-    path: "/home/{{ ansible_user }}/.ssh"
-    state: directory
-    mode: '0700'
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-
-- name: Ensure authorized_keys file exists with correct permissions
-  ansible.builtin.file:
-    path: "/home/{{ ansible_user }}/.ssh/authorized_keys"
-    state: touch
-    mode: '0600'
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-  changed_when: false
